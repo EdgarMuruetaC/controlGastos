@@ -15,12 +15,12 @@
 
 | Fase | Descripción | Estado |
 |---|---|---|
-| **Fase 1** | Base de Datos y Catálogos (ABC) | ✅ COMPLETA (pendiente commit T2) |
+| **Fase 1** | Base de Datos y Catálogos (ABC) | ✅ COMPLETA |
 | Fase 2 | Motor de Movimientos y Vista Anual | ⏳ No iniciada |
 | Fase 3 | Lógica de Tarjetas de Crédito | ⏳ No iniciada |
 | Fase 4 | Vista Mensual y Gráficas | ⏳ No iniciada |
 
-**Punto de reanudación actual:** Fase 1 cerrada → commit de T2 y arranque de **Fase 2** (motor de movimientos y vista anual).
+**Punto de reanudación actual:** Fase 1 cerrada (commits `174052b`, `bb8197e`) → arranque de **Fase 2** (motor de movimientos y vista anual).
 
 ---
 
@@ -55,7 +55,7 @@ Branch: `feat/fase-1-catalogos-tarjetas`
 - [x] Frontend tests verdes — **3 passed** (`vitest run`)
 - [x] Build de producción verde — `vite build` OK
 - [x] Menú navegable en PC y móvil (lateral `md:` / barra inferior fija)
-- [ ] Commit T2
+- [x] Commit T2: `bb8197e`
 
 ---
 

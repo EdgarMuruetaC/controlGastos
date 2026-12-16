@@ -12,7 +12,7 @@ Branch: feat/fase-1-catalogos-tarjetas
 ## Tasks
 
 - [x] **T1**: Inicializar estructura del repositorio, `docker-compose.yml` para PostgreSQL y backend Python FastAPI + SQLModel con endpoints CRUD y tests para Categorías, Subcategorías y Cuentas/Tarjetas (`S1`, `S3`, `S4`) — route: `gentle-ai-worker` — commit: `174052b`
-- [x] **T2**: Crear frontend responsive (PC + Celular) en Vue 3 + Vite + TailwindCSS con menú de navegación y vistas completas de ABC de Catálogos (Categorías y Subcategorías) y Tarjetas (Crédito y Débito) conectadas a la API (`S1`, `S2`, `S3`, `S4`) — route: `gentle-ai-worker` — commit: pending
+- [x] **T2**: Crear frontend responsive (PC + Celular) en Vue 3 + Vite + TailwindCSS con menú de navegación y vistas completas de ABC de Catálogos (Categorías y Subcategorías) y Tarjetas (Crédito y Débito) conectadas a la API (`S1`, `S2`, `S3`, `S4`) — route: `gentle-ai-worker` — commit: `bb8197e`
   - [x] **T2.1**: Andamiaje Vite + Tailwind + PWA (`package.json`, `vite.config.js`, `index.html`, `manifest.webmanifest`)
   - [x] **T2.2**: Cliente HTTP `src/api.js`
   - [x] **T2.3**: Punto de entrada `src/main.js`
@@ -21,7 +21,7 @@ Branch: feat/fase-1-catalogos-tarjetas
   - [x] **T2.6**: Vista Tarjetas — Crédito y Débito (`S4`)
   - [x] **T2.7**: `npm install` + test frontend verde (`S1`) — **3 passed**
 
-> **Estado:** Fase 1 completa y verificada. Pendiente: commit de T2.
+> **Estado:** Fase 1 completa y verificada. Commit T2: `bb8197e`.
 
 ## Log
 
