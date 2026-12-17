@@ -5,8 +5,18 @@ import App from '../App.vue'
 describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
   let mockCategorias = []
   let mockCuentas = []
+  let mockMovimientos = []
+  let mockResumen = null
 
   beforeEach(() => {
+    mockMovimientos = []
+    mockResumen = {
+      deuda_total_tarjetas: '0.00',
+      deuda_por_tarjeta: [],
+      saldo_por_cuenta: [
+        { cuenta_id: 1, nombre: 'BBVA Nómina', saldo: '18500.00' }
+      ]
+    }
     mockCategorias = [
       {
         id: 1,
@@ -75,20 +85,41 @@ describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
         mockCuentas.push(created)
         return { ok: true, status: 201, json: async () => created }
       }
+      if (url.includes('/movimientos') && method === 'GET') {
+        return { ok: true, status: 200, json: async () => mockMovimientos }
+      }
+      if (url.endsWith('/movimientos') && method === 'POST') {
+        const created = { id: mockMovimientos.length + 1, ...body }
+        mockMovimientos.push(created)
+        return { ok: true, status: 201, json: async () => created }
+      }
+      if (url.endsWith('/resumen') && method === 'GET') {
+        return { ok: true, status: 200, json: async () => mockResumen }
+      }
       return { ok: true, status: 200, json: async () => ({}) }
     })
   })
 
-  it('S2: renderiza el menú principal con las 4 secciones y resumen de tarjetas en Historial', async () => {
+  it('S2: renderiza el menú principal con las 5 secciones y el resumen en Movimientos', async () => {
     const wrapper = mount(App)
     await flushPromises()
 
+    expect(wrapper.text()).toContain('Movimientos')
     expect(wrapper.text()).toContain('Flujo Anual')
     expect(wrapper.text()).toContain('Resumen Mensual')
     expect(wrapper.text()).toContain('Tarjetas y Cuentas')
     expect(wrapper.text()).toContain('Catálogos (ABC)')
 
-    // En la pantalla principal se ve el resumen de cuentas/tarjetas
+    // La pantalla inicial es Movimientos: muestra deuda de tarjetas y saldos
+    expect(wrapper.text()).toContain('Deuda total tarjetas')
+    expect(wrapper.text()).toContain('BBVA Nómina')
+  })
+
+  it('S2b: en Historial se ve el resumen de cuentas y tarjetas', async () => {
+    const wrapper = mount(App)
+    await flushPromises()
+
+    await wrapper.find('[data-testid="nav-historial"]').trigger('click')
     expect(wrapper.text()).toContain('BBVA Nómina')
     expect(wrapper.text()).toContain('Visa Oro')
     expect(wrapper.text()).toContain('Corte: día 15')
@@ -128,5 +159,98 @@ describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
     expect(wrapper.text()).toContain('Mastercard Azul')
     expect(wrapper.text()).toContain('Corte: día 20')
     expect(wrapper.text()).toContain('Pago: día 10')
+  })
+
+  it('S10: muestra los movimientos agrupados por fecha', async () => {
+    mockMovimientos = [
+      {
+        id: 1,
+        fecha: '2027-01-05',
+        concepto: 'Mandado',
+        tipo: 'GASTO',
+        monto: '250.00',
+        categoria_id: null,
+        subcategoria_id: null,
+        cuenta_id: 1,
+        cuenta_destino_id: null,
+        notas: null
+      },
+      {
+        id: 2,
+        fecha: '2027-01-05',
+        concepto: 'Sueldo',
+        tipo: 'INGRESO',
+        monto: '1000.00',
+        categoria_id: null,
+        subcategoria_id: null,
+        cuenta_id: 1,
+        cuenta_destino_id: null,
+        notas: null
+      }
+    ]
+    const wrapper = mount(App)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Mandado')
+    expect(wrapper.text()).toContain('Sueldo')
+    // Fecha formateada dd/mm/aaaa
+    expect(wrapper.text()).toContain('05/01/2027')
+    // Total del dia: 1000 - 250 = 750
+    expect(wrapper.text()).toContain('750.00')
+  })
+
+  it('S11: el formulario pide cuenta destino para pago de tarjeta', async () => {
+    const wrapper = mount(App)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="select-mov-destino"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="select-mov-tipo"]').setValue('PAGO_TARJETA')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="select-mov-destino"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Tarjeta a pagar')
+  })
+
+  it('S12: muestra el mensaje de saldo insuficiente y no agrega el movimiento', async () => {
+    global.fetch = vi.fn(async (url, options = {}) => {
+      const method = options.method || 'GET'
+      if (url.includes('/movimientos') && method === 'GET') {
+        return { ok: true, status: 200, json: async () => mockMovimientos }
+      }
+      if (url.endsWith('/movimientos') && method === 'POST') {
+        return {
+          ok: false,
+          status: 422,
+          json: async () => ({
+            detail:
+              'Saldo insuficiente en Bancoppel: disponible 500.00, el movimiento requiere 800.00.'
+          })
+        }
+      }
+      if (url.endsWith('/resumen') && method === 'GET') {
+        return { ok: true, status: 200, json: async () => mockResumen }
+      }
+      if (url.endsWith('/categorias') && method === 'GET') {
+        return { ok: true, status: 200, json: async () => mockCategorias }
+      }
+      if (url.endsWith('/cuentas-tarjetas') && method === 'GET') {
+        return { ok: true, status: 200, json: async () => mockCuentas }
+      }
+      return { ok: true, status: 200, json: async () => ({}) }
+    })
+
+    const wrapper = mount(App)
+    await flushPromises()
+
+    await wrapper.find('[data-testid="input-mov-concepto"]').setValue('Compra grande')
+    await wrapper.find('[data-testid="input-mov-monto"]').setValue('800')
+    await wrapper.find('[data-testid="select-mov-cuenta"]').setValue('1')
+    await wrapper.find('[data-testid="form-movimiento"]').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Saldo insuficiente en Bancoppel')
+    // El movimiento NO se agrego a la lista
+    expect(wrapper.text()).not.toContain('Compra grande')
   })
 })

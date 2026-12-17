@@ -2,9 +2,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { api } from './api.js'
 
-const seccionActiva = ref('historial')
+const seccionActiva = ref('movimientos')
 
 const secciones = [
+  { id: 'movimientos', label: 'Movimientos', icono: '🧾' },
   { id: 'historial', label: 'Flujo Anual', icono: '📈' },
   { id: 'mensual', label: 'Resumen Mensual', icono: '📊' },
   { id: 'tarjetas', label: 'Tarjetas y Cuentas', icono: '💳' },
@@ -13,8 +14,11 @@ const secciones = [
 
 const categorias = ref([])
 const cuentas = ref([])
+const movimientos = ref([])
+const resumen = ref(null)
 const cargando = ref(false)
 const error = ref('')
+const mensajeExito = ref('')
 
 const categoriasIngreso = computed(() =>
   categorias.value.filter((c) => c.tipo === 'INGRESO')
@@ -34,12 +38,16 @@ async function cargarDatos() {
   cargando.value = true
   error.value = ''
   try {
-    const [cats, cuentasData] = await Promise.all([
+    const [cats, cuentasData, movs, res] = await Promise.all([
       api.listarCategorias(),
-      api.listarCuentasTarjetas()
+      api.listarCuentasTarjetas(),
+      api.listarMovimientos(),
+      api.obtenerResumen()
     ])
     categorias.value = cats
     cuentas.value = cuentasData
+    movimientos.value = movs
+    resumen.value = res
   } catch (e) {
     error.value = e.message
   } finally {
@@ -168,6 +176,146 @@ function formatearMoneda(valor) {
   const numero = Number(valor || 0)
   return numero.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
 }
+
+// --- Movimientos ---
+const TIPOS_MOVIMIENTO = [
+  { valor: 'GASTO', etiqueta: 'Gasto' },
+  { valor: 'INGRESO', etiqueta: 'Ingreso' },
+  { valor: 'PAGO_TARJETA', etiqueta: 'Pago de tarjeta' },
+  { valor: 'TRANSFERENCIA', etiqueta: 'Transferencia' }
+]
+
+const nuevoMovimiento = ref({
+  fecha: new Date().toISOString().slice(0, 10),
+  concepto: '',
+  tipo: 'GASTO',
+  monto: '',
+  categoria_id: '',
+  subcategoria_id: '',
+  cuenta_id: '',
+  cuenta_destino_id: '',
+  notas: ''
+})
+
+const requiereDestino = computed(() =>
+  ['PAGO_TARJETA', 'TRANSFERENCIA'].includes(nuevoMovimiento.value.tipo)
+)
+
+const categoriasDisponibles = computed(() => {
+  const tipo = nuevoMovimiento.value.tipo
+  if (tipo === 'INGRESO') return categorias.value.filter((c) => c.tipo === 'INGRESO')
+  if (tipo === 'GASTO') return categorias.value.filter((c) => c.tipo === 'EGRESO')
+  return categorias.value
+})
+
+const subcategoriasDisponibles = computed(() => {
+  const cat = categorias.value.find(
+    (c) => c.id === Number(nuevoMovimiento.value.categoria_id)
+  )
+  return cat ? cat.subcategorias : []
+})
+
+const cuentasOrigen = computed(() => {
+  if (nuevoMovimiento.value.tipo === 'PAGO_TARJETA') return cuentasDebito.value
+  return cuentas.value
+})
+
+const cuentasDestino = computed(() => {
+  if (nuevoMovimiento.value.tipo === 'PAGO_TARJETA') return tarjetasCredito.value
+  return cuentas.value
+})
+
+function alCambiarTipo() {
+  nuevoMovimiento.value.categoria_id = ''
+  nuevoMovimiento.value.subcategoria_id = ''
+  nuevoMovimiento.value.cuenta_destino_id = ''
+}
+
+function alCambiarCategoria() {
+  nuevoMovimiento.value.subcategoria_id = ''
+}
+
+async function crearMovimiento() {
+  error.value = ''
+  mensajeExito.value = ''
+  const m = nuevoMovimiento.value
+  if (!m.concepto.trim() || !m.monto) {
+    error.value = 'El concepto y el monto son obligatorios.'
+    return
+  }
+  const payload = {
+    fecha: m.fecha,
+    concepto: m.concepto,
+    tipo: m.tipo,
+    monto: Number(m.monto),
+    categoria_id: m.categoria_id ? Number(m.categoria_id) : null,
+    subcategoria_id: m.subcategoria_id ? Number(m.subcategoria_id) : null,
+    cuenta_id: m.cuenta_id ? Number(m.cuenta_id) : null,
+    cuenta_destino_id: m.cuenta_destino_id ? Number(m.cuenta_destino_id) : null,
+    notas: m.notas || null
+  }
+  try {
+    await api.crearMovimiento(payload)
+    mensajeExito.value = 'Movimiento registrado.'
+    nuevoMovimiento.value = {
+      fecha: m.fecha,
+      concepto: '',
+      tipo: m.tipo,
+      monto: '',
+      categoria_id: '',
+      subcategoria_id: '',
+      cuenta_id: m.cuenta_id,
+      cuenta_destino_id: '',
+      notas: ''
+    }
+    await cargarDatos()
+  } catch (e) {
+    // S12: el mensaje de la API se muestra y el movimiento NO se agrega.
+    error.value = e.message
+  }
+}
+
+async function eliminarMovimiento(mov) {
+  try {
+    await api.eliminarMovimiento(mov.id)
+    await cargarDatos()
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
+function nombreCuenta(id) {
+  const c = cuentas.value.find((x) => x.id === id)
+  return c ? c.nombre : '—'
+}
+
+function etiquetaTipo(tipo) {
+  const t = TIPOS_MOVIMIENTO.find((x) => x.valor === tipo)
+  return t ? t.etiqueta : tipo
+}
+
+// S10: agrupar movimientos por fecha
+const movimientosPorFecha = computed(() => {
+  const grupos = new Map()
+  for (const mov of movimientos.value) {
+    if (!grupos.has(mov.fecha)) grupos.set(mov.fecha, [])
+    grupos.get(mov.fecha).push(mov)
+  }
+  return Array.from(grupos.entries()).map(([fecha, items]) => ({
+    fecha,
+    items,
+    total: items.reduce((acc, m) => {
+      if (m.tipo === 'INGRESO') return acc + Number(m.monto)
+      if (m.tipo === 'GASTO') return acc - Number(m.monto)
+      return acc
+    }, 0)
+  }))
+})
+
+function formatearFecha(iso) {
+  const [a, m, d] = iso.split('-')
+  return `${d}/${m}/${a}`
+}
 </script>
 
 <template>
@@ -205,9 +353,206 @@ function formatearMoneda(valor) {
       <div v-if="error" class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">
         {{ error }}
       </div>
+      <div v-if="mensajeExito" class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 text-sm">
+        {{ mensajeExito }}
+      </div>
+
+      <!-- 0. Movimientos -->
+      <section v-if="seccionActiva === 'movimientos'">
+        <h2 class="text-2xl font-semibold mb-1">Movimientos</h2>
+        <p class="text-sm text-slate-500 mb-6">Registrá tus gastos, ingresos, pagos de tarjeta y transferencias.</p>
+
+        <!-- Resumen: deuda de tarjetas + saldo por cuenta (S9) -->
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-6">
+          <article class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+            <p class="text-xs uppercase tracking-wide text-amber-700">Deuda total tarjetas</p>
+            <p data-testid="deuda-total" class="text-2xl font-semibold text-amber-900 mt-1">
+              {{ formatearMoneda(resumen?.deuda_total_tarjetas) }}
+            </p>
+            <ul class="mt-2 space-y-0.5">
+              <li
+                v-for="t in resumen?.deuda_por_tarjeta || []"
+                :key="t.cuenta_id"
+                class="flex justify-between text-xs text-amber-800"
+              >
+                <span>{{ t.nombre }}</span>
+                <span>{{ formatearMoneda(t.deuda) }}</span>
+              </li>
+            </ul>
+          </article>
+          <article
+            v-for="c in resumen?.saldo_por_cuenta || []"
+            :key="c.cuenta_id"
+            class="rounded-xl bg-white border border-slate-200 p-4"
+          >
+            <p class="text-xs uppercase tracking-wide text-slate-500">{{ c.nombre }}</p>
+            <p class="text-2xl font-semibold text-slate-800 mt-1">{{ formatearMoneda(c.saldo) }}</p>
+          </article>
+        </div>
+
+        <!-- Formulario de alta (S11) -->
+        <form
+          data-testid="form-movimiento"
+          class="rounded-xl bg-white border border-slate-200 p-4 mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          @submit.prevent="crearMovimiento"
+        >
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-slate-600">Fecha</span>
+            <input
+              data-testid="input-mov-fecha"
+              v-model="nuevoMovimiento.fecha"
+              type="date"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+            />
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-slate-600">Tipo</span>
+            <select
+              data-testid="select-mov-tipo"
+              v-model="nuevoMovimiento.tipo"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+              @change="alCambiarTipo"
+            >
+              <option v-for="t in TIPOS_MOVIMIENTO" :key="t.valor" :value="t.valor">
+                {{ t.etiqueta }}
+              </option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-slate-600">Monto</span>
+            <input
+              data-testid="input-mov-monto"
+              v-model="nuevoMovimiento.monto"
+              type="number"
+              step="0.01"
+              min="0.01"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+            />
+          </label>
+          <label class="flex flex-col gap-1 text-sm sm:col-span-2">
+            <span class="text-slate-600">Concepto</span>
+            <input
+              data-testid="input-mov-concepto"
+              v-model="nuevoMovimiento.concepto"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+              placeholder="Ej. Mandado"
+            />
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-slate-600">Categoría</span>
+            <select
+              data-testid="select-mov-categoria"
+              v-model="nuevoMovimiento.categoria_id"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+              @change="alCambiarCategoria"
+            >
+              <option value="">Sin categoría</option>
+              <option v-for="c in categoriasDisponibles" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-slate-600">Subcategoría</span>
+            <select
+              data-testid="select-mov-subcategoria"
+              v-model="nuevoMovimiento.subcategoria_id"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+              :disabled="!subcategoriasDisponibles.length"
+            >
+              <option value="">Sin subcategoría</option>
+              <option v-for="s in subcategoriasDisponibles" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-slate-600">
+              {{ requiereDestino ? 'Cuenta de origen' : 'Cuenta / Tarjeta' }}
+            </span>
+            <select
+              data-testid="select-mov-cuenta"
+              v-model="nuevoMovimiento.cuenta_id"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+            >
+              <option value="">Seleccioná…</option>
+              <option v-for="c in cuentasOrigen" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+            </select>
+          </label>
+          <label v-if="requiereDestino" class="flex flex-col gap-1 text-sm">
+            <span class="text-slate-600">
+              {{ nuevoMovimiento.tipo === 'PAGO_TARJETA' ? 'Tarjeta a pagar' : 'Cuenta destino' }}
+            </span>
+            <select
+              data-testid="select-mov-destino"
+              v-model="nuevoMovimiento.cuenta_destino_id"
+              class="rounded-lg border border-slate-300 px-3 py-2"
+            >
+              <option value="">Seleccioná…</option>
+              <option v-for="c in cuentasDestino" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+            </select>
+          </label>
+          <div class="sm:col-span-2 lg:col-span-3">
+            <button
+              data-testid="btn-guardar-movimiento"
+              type="submit"
+              class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700"
+            >
+              Registrar movimiento
+            </button>
+          </div>
+        </form>
+
+        <!-- Lista agrupada por fecha (S10) -->
+        <div class="space-y-4">
+          <article
+            v-for="grupo in movimientosPorFecha"
+            :key="grupo.fecha"
+            class="rounded-xl bg-white border border-slate-200 overflow-hidden"
+          >
+            <header class="flex items-center justify-between bg-slate-100 px-4 py-2">
+              <span class="text-sm font-semibold text-slate-700">{{ formatearFecha(grupo.fecha) }}</span>
+              <span
+                class="text-sm font-medium"
+                :class="grupo.total >= 0 ? 'text-emerald-600' : 'text-rose-600'"
+              >
+                {{ formatearMoneda(grupo.total) }}
+              </span>
+            </header>
+            <ul class="divide-y divide-slate-100">
+              <li
+                v-for="m in grupo.items"
+                :key="m.id"
+                class="flex items-center justify-between px-4 py-3 gap-3"
+              >
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-slate-800 truncate">{{ m.concepto }}</p>
+                  <p class="text-xs text-slate-500">
+                    {{ etiquetaTipo(m.tipo) }} · {{ nombreCuenta(m.cuenta_id) }}
+                    <template v-if="m.cuenta_destino_id"> → {{ nombreCuenta(m.cuenta_destino_id) }}</template>
+                  </p>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <span
+                    class="text-sm font-semibold"
+                    :class="m.tipo === 'INGRESO' ? 'text-emerald-600' : m.tipo === 'GASTO' ? 'text-rose-600' : 'text-slate-500'"
+                  >
+                    {{ m.tipo === 'INGRESO' ? '+' : m.tipo === 'GASTO' ? '−' : '' }}{{ formatearMoneda(m.monto) }}
+                  </span>
+                  <button
+                    class="text-xs text-slate-400 underline hover:text-rose-600"
+                    @click="eliminarMovimiento(m)"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </article>
+          <p v-if="!movimientosPorFecha.length" class="text-sm text-slate-400 text-center py-8">
+            Todavía no hay movimientos registrados.
+          </p>
+        </div>
+      </section>
 
       <!-- 1. Flujo Anual / Historial -->
-      <section v-if="seccionActiva === 'historial'">
+      <section v-else-if="seccionActiva === 'historial'">
         <h2 class="text-2xl font-semibold mb-1">Flujo Anual</h2>
         <p class="text-sm text-slate-500 mb-6">Panorama general del año y estado de tus tarjetas.</p>
 

@@ -55,5 +55,26 @@ export const api = {
   actualizarCuentaTarjeta: (id, payload) =>
     request(`/cuentas-tarjetas/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   eliminarCuentaTarjeta: (id) =>
-    request(`/cuentas-tarjetas/${id}`, { method: 'DELETE' })
+    request(`/cuentas-tarjetas/${id}`, { method: 'DELETE' }),
+
+  // Movimientos
+  listarMovimientos: (filtros = {}) => {
+    const params = new URLSearchParams()
+    Object.entries(filtros).forEach(([clave, valor]) => {
+      if (valor !== undefined && valor !== null && valor !== '') {
+        params.append(clave, valor)
+      }
+    })
+    const query = params.toString()
+    return request(`/movimientos${query ? `?${query}` : ''}`)
+  },
+  crearMovimiento: (payload) =>
+    request('/movimientos', { method: 'POST', body: JSON.stringify(payload) }),
+  actualizarMovimiento: (id, payload) =>
+    request(`/movimientos/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  eliminarMovimiento: (id) =>
+    request(`/movimientos/${id}`, { method: 'DELETE' }),
+
+  // Resumen
+  obtenerResumen: () => request('/resumen')
 }
