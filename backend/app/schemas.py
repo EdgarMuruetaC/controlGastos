@@ -159,6 +159,9 @@ class MovimientoUpdate(MovimientoBase):
 
 class MovimientoRead(MovimientoBase):
     id: int
+    # Saldo que dejo este movimiento en la cuenta que toco (S14).
+    # Para cuentas de debito es el saldo; para tarjetas de credito es la deuda.
+    saldo_resultante: Optional[Decimal] = None
     model_config = ConfigDict(from_attributes=True)
 
 

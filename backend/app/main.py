@@ -18,7 +18,12 @@ from app.models import (
     TipoCuentaTarjeta,
     TipoMovimiento,
 )
-from app.saldos import deuda_tarjeta, saldo_cuenta, validar_saldo_suficiente
+from app.saldos import (
+    deuda_tarjeta,
+    saldo_cuenta,
+    saldo_resultante,
+    validar_saldo_suficiente,
+)
 from app.schemas import (
     CategoriaCreate,
     CategoriaRead,
@@ -409,7 +414,16 @@ def listar_movimientos(
         query = query.filter(Movimiento.categoria_id == categoria_id)
     if cuenta_id is not None:
         query = query.filter(Movimiento.cuenta_id == cuenta_id)
-    return query.order_by(Movimiento.fecha.desc(), Movimiento.id.desc()).all()
+    movimientos = query.order_by(
+        Movimiento.fecha.desc(), Movimiento.id.desc()
+    ).all()
+    # S14: cada movimiento lleva el saldo que dejo en la cuenta que toco.
+    resultado = []
+    for mov in movimientos:
+        item = MovimientoRead.model_validate(mov)
+        item.saldo_resultante = saldo_resultante(db, mov)
+        resultado.append(item)
+    return resultado
 
 
 @app.post(

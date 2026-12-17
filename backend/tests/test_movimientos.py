@@ -343,3 +343,74 @@ def test_eliminar_movimiento_restaura_saldo(client):
     resumen = client.get("/api/resumen").json()
     saldos = {s["cuenta_id"]: Decimal(s["saldo"]) for s in resumen["saldo_por_cuenta"]}
     assert saldos[cuenta["id"]] == Decimal("1000.00")
+
+
+def test_saldo_resultante_por_movimiento(client):
+    """S14: cada movimiento lleva el saldo que dejo en la cuenta que toco."""
+    cuenta = _crear_debito(client, saldo="1000.00")
+    # Orden cronologico: ingreso 500 -> 1500, gasto 200 -> 1300, gasto 100 -> 1200
+    client.post(
+        "/api/movimientos",
+        json={
+            "fecha": "2027-01-01",
+            "concepto": "Ingreso",
+            "tipo": "INGRESO",
+            "monto": "500.00",
+            "cuenta_id": cuenta["id"],
+        },
+    )
+    client.post(
+        "/api/movimientos",
+        json={
+            "fecha": "2027-01-02",
+            "concepto": "Gasto A",
+            "tipo": "GASTO",
+            "monto": "200.00",
+            "cuenta_id": cuenta["id"],
+        },
+    )
+    client.post(
+        "/api/movimientos",
+        json={
+            "fecha": "2027-01-03",
+            "concepto": "Gasto B",
+            "tipo": "GASTO",
+            "monto": "100.00",
+            "cuenta_id": cuenta["id"],
+        },
+    )
+
+    listado = client.get("/api/movimientos").json()
+    por_concepto = {m["concepto"]: Decimal(m["saldo_resultante"]) for m in listado}
+    assert por_concepto["Ingreso"] == Decimal("1500.00")
+    assert por_concepto["Gasto A"] == Decimal("1300.00")
+    assert por_concepto["Gasto B"] == Decimal("1200.00")
+
+
+def test_saldo_resultante_en_tarjeta_es_la_deuda(client):
+    """S14: en una tarjeta de credito el saldo resultante es la deuda."""
+    tarjeta = _crear_credito(client, nombre="Visa")
+    client.post(
+        "/api/movimientos",
+        json={
+            "fecha": "2027-01-01",
+            "concepto": "Compra 1",
+            "tipo": "GASTO",
+            "monto": "1000.00",
+            "cuenta_id": tarjeta["id"],
+        },
+    )
+    client.post(
+        "/api/movimientos",
+        json={
+            "fecha": "2027-01-02",
+            "concepto": "Compra 2",
+            "tipo": "GASTO",
+            "monto": "500.00",
+            "cuenta_id": tarjeta["id"],
+        },
+    )
+    listado = client.get("/api/movimientos").json()
+    por_concepto = {m["concepto"]: Decimal(m["saldo_resultante"]) for m in listado}
+    assert por_concepto["Compra 1"] == Decimal("1000.00")
+    assert por_concepto["Compra 2"] == Decimal("1500.00")

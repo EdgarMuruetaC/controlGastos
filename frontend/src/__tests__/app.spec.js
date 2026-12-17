@@ -100,12 +100,11 @@ describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
     })
   })
 
-  it('S2: renderiza el menú principal con las 5 secciones y el resumen en Movimientos', async () => {
+  it('S2: renderiza el menú principal con las 4 secciones y el resumen en Movimientos', async () => {
     const wrapper = mount(App)
     await flushPromises()
 
     expect(wrapper.text()).toContain('Movimientos')
-    expect(wrapper.text()).toContain('Flujo Anual')
     expect(wrapper.text()).toContain('Resumen Mensual')
     expect(wrapper.text()).toContain('Tarjetas y Cuentas')
     expect(wrapper.text()).toContain('Catálogos (ABC)')
@@ -113,16 +112,6 @@ describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
     // La pantalla inicial es Movimientos: muestra deuda de tarjetas y saldos
     expect(wrapper.text()).toContain('Deuda total tarjetas')
     expect(wrapper.text()).toContain('BBVA Nómina')
-  })
-
-  it('S2b: en Historial se ve el resumen de cuentas y tarjetas', async () => {
-    const wrapper = mount(App)
-    await flushPromises()
-
-    await wrapper.find('[data-testid="nav-historial"]').trigger('click')
-    expect(wrapper.text()).toContain('BBVA Nómina')
-    expect(wrapper.text()).toContain('Visa Oro')
-    expect(wrapper.text()).toContain('Corte: día 15')
   })
 
   it('S3: permite navegar a Catálogos (ABC) y crear categorías y subcategorías', async () => {
@@ -173,7 +162,8 @@ describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
         subcategoria_id: null,
         cuenta_id: 1,
         cuenta_destino_id: null,
-        notas: null
+        notas: null,
+        saldo_resultante: '9750.00'
       },
       {
         id: 2,
@@ -185,7 +175,8 @@ describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
         subcategoria_id: null,
         cuenta_id: 1,
         cuenta_destino_id: null,
-        notas: null
+        notas: null,
+        saldo_resultante: '10000.00'
       }
     ]
     const wrapper = mount(App)
@@ -197,6 +188,30 @@ describe('Control de Gastos - Fase 1 (Menú, Catálogos y Tarjetas)', () => {
     expect(wrapper.text()).toContain('05/01/2027')
     // Total del dia: 1000 - 250 = 750
     expect(wrapper.text()).toContain('750.00')
+  })
+
+  it('S14: cada movimiento muestra el saldo que dejo en su cuenta', async () => {
+    mockMovimientos = [
+      {
+        id: 1,
+        fecha: '2027-01-05',
+        concepto: 'Mandado',
+        tipo: 'GASTO',
+        monto: '250.00',
+        categoria_id: null,
+        subcategoria_id: null,
+        cuenta_id: 1,
+        cuenta_destino_id: null,
+        notas: null,
+        saldo_resultante: '9750.00'
+      }
+    ]
+    const wrapper = mount(App)
+    await flushPromises()
+
+    const saldos = wrapper.findAll('[data-testid="saldo-resultante"]')
+    expect(saldos.length).toBe(1)
+    expect(saldos[0].text()).toContain('9,750.00')
   })
 
   it('S11: el formulario pide cuenta destino para pago de tarjeta', async () => {

@@ -6,7 +6,6 @@ const seccionActiva = ref('movimientos')
 
 const secciones = [
   { id: 'movimientos', label: 'Movimientos', icono: '🧾' },
-  { id: 'historial', label: 'Flujo Anual', icono: '📈' },
   { id: 'mensual', label: 'Resumen Mensual', icono: '📊' },
   { id: 'tarjetas', label: 'Tarjetas y Cuentas', icono: '💳' },
   { id: 'catalogos', label: 'Catálogos (ABC)', icono: '🗂️' }
@@ -527,6 +526,13 @@ function formatearFecha(iso) {
                     {{ etiquetaTipo(m.tipo) }} · {{ nombreCuenta(m.cuenta_id) }}
                     <template v-if="m.cuenta_destino_id"> → {{ nombreCuenta(m.cuenta_destino_id) }}</template>
                   </p>
+                  <p
+                    v-if="m.saldo_resultante !== null && m.saldo_resultante !== undefined"
+                    data-testid="saldo-resultante"
+                    class="text-xs text-slate-400 mt-0.5"
+                  >
+                    Saldo: {{ formatearMoneda(m.saldo_resultante) }}
+                  </p>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
                   <span
@@ -551,45 +557,7 @@ function formatearFecha(iso) {
         </div>
       </section>
 
-      <!-- 1. Flujo Anual / Historial -->
-      <section v-else-if="seccionActiva === 'historial'">
-        <h2 class="text-2xl font-semibold mb-1">Flujo Anual</h2>
-        <p class="text-sm text-slate-500 mb-6">Panorama general del año y estado de tus tarjetas.</p>
-
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-3">Resumen de Tarjetas</h3>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <article
-            v-for="c in cuentas"
-            :key="c.id"
-            class="rounded-xl bg-white border border-slate-200 p-4 shadow-sm"
-          >
-            <div class="flex items-start justify-between">
-              <h4 class="font-medium">{{ c.nombre }}</h4>
-              <span
-                class="text-[10px] uppercase tracking-wide rounded-full px-2 py-0.5"
-                :class="c.tipo === 'CREDITO' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'"
-              >
-                {{ c.tipo === 'CREDITO' ? 'Crédito' : 'Débito' }}
-              </span>
-            </div>
-            <p class="text-xs text-slate-500 mt-2">Saldo inicial: {{ formatearMoneda(c.saldo_inicial) }}</p>
-            <template v-if="c.tipo === 'CREDITO'">
-              <p class="text-xs text-slate-500">Límite: {{ formatearMoneda(c.limite_credito) }}</p>
-              <p class="text-xs text-slate-600 mt-1">Corte: día {{ c.dia_corte }}</p>
-              <p class="text-xs text-slate-600">Pago: día {{ c.dia_pago }}</p>
-            </template>
-          </article>
-          <p v-if="!cuentas.length" class="text-sm text-slate-400">Sin cuentas registradas.</p>
-        </div>
-
-        <div class="mt-8 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <p class="text-slate-500 text-sm">
-            La línea de tiempo anual con saldo acumulado llega en la <strong>Fase 2</strong>.
-          </p>
-        </div>
-      </section>
-
-      <!-- 2. Resumen Mensual -->
+      <!-- 1. Resumen Mensual -->
       <section v-else-if="seccionActiva === 'mensual'">
         <h2 class="text-2xl font-semibold mb-1">Resumen Mensual</h2>
         <p class="text-sm text-slate-500 mb-6">Totales por categoría y subcategoría.</p>

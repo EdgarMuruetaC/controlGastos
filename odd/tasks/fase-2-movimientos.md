@@ -17,6 +17,7 @@ Registrar movimientos (gastos, ingresos, pagos de tarjeta, transferencias) eligi
 - **S11**: El formulario de alta de movimiento debe permitir elegir tipo, fecha, concepto, categoría, subcategoría, monto y cuenta/tarjeta; al elegir `PAGO_TARJETA` o `TRANSFERENCIA` debe pedir también la cuenta destino.
 - **S12**: Cuando la API rechaza un movimiento por saldo insuficiente (S4), el frontend debe mostrar el mensaje informativo y **no** agregar el movimiento a la lista.
 - **S13**: Los 8 tests de backend existentes deben seguir pasando.
+- **S14**: Cada movimiento muestra, en su propia tarjeta, el saldo que dejó en la cuenta que tocó (como la columna acumulada del Excel). Para cuentas de débito es el saldo resultante; para tarjetas de crédito es la deuda resultante.
 
 ## Tasks
 
@@ -25,7 +26,8 @@ Registrar movimientos (gastos, ingresos, pagos de tarjeta, transferencias) eligi
 - **T3** (S3, S4, S5, S6, S7): Lógica de saldos y deuda + endpoints CRUD de movimientos con validación de saldo — **hecho** (`backend/app/saldos.py`)
 - **T4** (S8, S9): Endpoints de listado con filtros y de resumen (deuda + saldos) — **hecho**
 - **T5** (S10, S11, S12): Vista de movimientos por fecha y formulario de alta en el frontend — **hecho**
-- **T6** (S13): Verificar tests existentes y agregar tests de las reglas nuevas — **hecho** (12 tests nuevos en `backend/tests/test_movimientos.py`)
+- **T6** (S13): Verificar tests existentes y agregar tests de las reglas nuevas — **hecho** (14 tests nuevos en `backend/tests/test_movimientos.py`)
+- **T7** (S14): Saldo corrido por movimiento (como la columna acumulada del Excel) — **hecho**
 
 ## Log
 
@@ -35,3 +37,5 @@ Registrar movimientos (gastos, ingresos, pagos de tarjeta, transferencias) eligi
 - **L4**: Decisiones del usuario: (a) modelo completo con deuda separada para tarjetas de crédito; (b) «no necesito ver el disponible, solo me interesa saber la deuda de las tarjetas que son crédito»; (c) «las tarjetas de débito si llegan a 0 no debe dejar agregar movimiento»; (d) «empezaremos de 0, el excel solo es el año pasado, este año empezaremos de 0 y más adelante te mandaré lo que llevo para que vayas agregando todos los movimientos».
 - **L5**: Regla de bloqueo confirmada: «A, correcto no deja agregar el movimiento, mensaje informativo y que no deje; no en tarjetas, que no bloquee». Es decir: débito/efectivo bloquea si el saldo quedaría negativo (con mensaje informativo); crédito nunca bloquea.
 - **L6**: Verificación end-to-end contra PostgreSQL real: gasto débito resta saldo; gasto débito excedido devuelve 422 con «Saldo insuficiente en Bancoppel: disponible 15581.88, el movimiento requiere 999999.00.»; gasto crédito no bloquea y sube la deuda; pago de tarjeta baja saldo y deuda sin contar como gasto. Datos de prueba eliminados después.
+- **L7**: «por que si ya se termino la fase 2 en la opcion flujo anual tiene la leyecnda La línea de tiempo anual con saldo acumulado llega en la Fase 2.» — El cartel era un placeholder de la Fase 1 que quedó obsoleto: el resumen de tarjetas ya vive en Movimientos y la línea de tiempo con saldo acumulado es justamente lo que hace Movimientos. Decisión del usuario: **eliminar la sección Flujo Anual** del menú.
+- **L8**: «en movimientos como en excel cada movimiento ya sea sume o reste tambien quiero ver ese movimiento que saldo general dejo en el mismo card del movimiento en si» — Se agrega S14: cada movimiento muestra el saldo que dejó en la cuenta que tocó (para débito, el saldo; para crédito, la deuda resultante).
