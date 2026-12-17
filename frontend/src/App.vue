@@ -526,20 +526,20 @@ function formatearFecha(iso) {
                     {{ etiquetaTipo(m.tipo) }} · {{ nombreCuenta(m.cuenta_id) }}
                     <template v-if="m.cuenta_destino_id"> → {{ nombreCuenta(m.cuenta_destino_id) }}</template>
                   </p>
-                  <p
-                    v-if="m.saldo_resultante !== null && m.saldo_resultante !== undefined"
-                    data-testid="saldo-resultante"
-                    class="text-xs text-slate-400 mt-0.5"
-                  >
-                    Saldo: {{ formatearMoneda(m.saldo_resultante) }}
-                  </p>
                 </div>
-                <div class="flex items-center gap-3 shrink-0">
+                <div class="flex flex-col items-end gap-0.5 shrink-0">
                   <span
                     class="text-sm font-semibold"
                     :class="m.tipo === 'INGRESO' ? 'text-emerald-600' : m.tipo === 'GASTO' ? 'text-rose-600' : 'text-slate-500'"
                   >
                     {{ m.tipo === 'INGRESO' ? '+' : m.tipo === 'GASTO' ? '−' : '' }}{{ formatearMoneda(m.monto) }}
+                  </span>
+                  <span
+                    v-if="m.saldo_resultante !== null && m.saldo_resultante !== undefined"
+                    data-testid="saldo-resultante"
+                    class="text-base font-semibold text-slate-600"
+                  >
+                    Saldo: {{ formatearMoneda(m.saldo_resultante) }}
                   </span>
                   <button
                     class="text-xs text-slate-400 underline hover:text-rose-600"
