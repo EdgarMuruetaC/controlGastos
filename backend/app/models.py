@@ -16,7 +16,7 @@ class TipoCuentaTarjeta(str, PyEnum):
 
 
 class Categoria(Base):
-    __tablename__ = "categorias"
+    __tablename__ = "cg_categorias"
 
     id = Column(Integer, primary_key=True, index=True)
     nombre = Column(String(120), nullable=False)
@@ -32,12 +32,12 @@ class Categoria(Base):
 
 
 class Subcategoria(Base):
-    __tablename__ = "subcategorias"
+    __tablename__ = "cg_subcategorias"
 
     id = Column(Integer, primary_key=True, index=True)
     categoria_id = Column(
         Integer,
-        ForeignKey("categorias.id", ondelete="CASCADE"),
+        ForeignKey("cg_categorias.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -48,7 +48,7 @@ class Subcategoria(Base):
 
 
 class CuentaTarjeta(Base):
-    __tablename__ = "cuentas_tarjetas"
+    __tablename__ = "cg_cuentas_tarjetas"
 
     id = Column(Integer, primary_key=True, index=True)
     nombre = Column(String(120), nullable=False)
